@@ -12,6 +12,7 @@ export async function POST(req: Request) {
                 console.log("Subscription created")
                 console.log("event:", event)
                 await db.update(usersTable).set({ plan: event.data.object.id }).where(eq(usersTable.stripe_id, event.data.object.customer));
+                break;
             case 'customer.subscription.updated':
             case 'customer.subscription.deleted':
             default:
