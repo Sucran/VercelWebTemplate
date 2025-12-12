@@ -10,7 +10,10 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 // Types
 interface Plan {
     name: string;
+    // Price in major currency units (e.g. USD dollars). We'll convert to the smallest unit for Stripe.
     price: number;
+    // Set to 'month' | 'year' etc. for subscriptions; leave undefined for one-time.
+    recurringInterval?: 'day' | 'week' | 'month' | 'year';
     description: string;
     features: string[];
 }
@@ -32,36 +35,66 @@ const PUBLIC_URL = process.env.NEXT_PUBLIC_WEBSITE_URL || "http://localhost:3000
 const CURRENCY = 'usd';
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
+// Stripe expects integer amounts in the smallest currency unit (e.g. cents for USD).
+// For zero-decimal currencies, the smallest unit is the major unit.
+const ZERO_DECIMAL_CURRENCIES = new Set([
+    'bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'ugx', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'
+]);
+
+function toStripeUnitAmount(amountMajor: number, currency: string): number {
+    const cur = currency.toLowerCase();
+    const multiplier = ZERO_DECIMAL_CURRENCIES.has(cur) ? 1 : 100;
+    return Math.round(amountMajor * multiplier);
+}
+
 // Product Plans
 const plans: Plan[] = [
     {
-        name: IS_PRODUCTION ? 'Basic' : 'Basic-Test',
-        price: 1000, // price in cents
-        description: 'Perfect for small teams and individuals',
+        name: IS_PRODUCTION ? 'Hobby' : 'Hobby-Test',
+        price: 6.9, // USD one-time
+        // One-time purchase (no recurring) by leaving recurringInterval undefined.
+        description: 'Perfect for single or few times use',
         features: [
-            'Up to 10 users',
-            'Up to 1000 records',
-            'Up to 1000 API calls'
+            '1000 more credits for podcast RAG or transcription',
+            'Up to 100 podcasts articles, 10 credits per article',
+            'Buy our human-reviewed articles collection using credits'
+        ]
+    },
+    {
+        name: IS_PRODUCTION ? 'Free' : 'Free-Test',
+        price: 0.0, // USD/month
+        recurringInterval: 'month',
+        description: 'Perfect for podcast enthusiasts',
+        features: [
+            'Using your own Modal credits to transcribe podcasts in real time',
+            'Modal $30 free credits ≈ 30 hours podcast transcriptions',
+            'Using our own LLM to generate podcast articles, 10 credits per article',
+            '300 trial credits per new user for podcast RAG or transcription',
+            'Join our Slack community to get free articles collection'
         ]
     },
     {
         name: IS_PRODUCTION ? 'Pro' : 'Pro-Test',
-        price: 2000,
-        description: 'Great for growing teams',
+        price: 9.9,
+        recurringInterval: 'month',
+        description: 'Great for content creators',
         features: [
-            'Up to 100 users',
-            'Up to 10000 records',
-            'Up to 10000 API calls'
+            'Using our gpu resources to transcribe your podcasts in real time',
+            '2000 credits per month for podcast RAG or transcription',
+            'Up to 200 podcast articles, 10 credits per article',
+            'Buy our human-reviewed articles collection using credits at 50% off'
         ]
     },
     {
         name: IS_PRODUCTION ? 'Enterprise' : 'Enterprise-Test',
-        price: 5000,
-        description: 'For large organizations',
+        price: 59.9,
+        recurringInterval: 'month',
+        description: 'For content creators with high traffic',
         features: [
-            'Unlimited users',
-            'Unlimited records',
-            'Unlimited API calls'
+            'Using our gpu resources to transcribe your podcasts in real time',
+            '20000 credits per month for podcast RAG or transcription',
+            'Up to 2000 podcast articles, 10 credits per article',
+            'Buy our human-reviewed articles collection using credits at 30% off'
         ]
     }
 ];
@@ -103,20 +136,39 @@ async function createPrice(product: StripeProduct, plan: Plan): Promise<void> {
         active: true
     });
 
-    if (existingPrices.data.length === 0) {
-        // Create new price if none exists
-        const price = await stripe.prices.create({
+    const desiredAmount = toStripeUnitAmount(plan.price, CURRENCY);
+    const matchingPrice = existingPrices.data.find((p: any) => {
+        const isRecurring = Boolean(p.recurring);
+        const wantsRecurring = Boolean(plan.recurringInterval);
+        if (isRecurring !== wantsRecurring) return false;
+        if (wantsRecurring && p.recurring?.interval !== plan.recurringInterval) return false;
+        return p.unit_amount === desiredAmount;
+    });
+
+    if (!matchingPrice) {
+        // Create new price if none matches the desired recurring config and amount
+        const pricePayload: any = {
             product: product.id,
-            unit_amount: plan.price,
-            currency: CURRENCY,
-            recurring: { interval: 'month' }
-        });
+            unit_amount: desiredAmount,
+            currency: CURRENCY
+        };
+
+        // Add recurring config only when the plan is a subscription.
+        if (plan.recurringInterval) {
+            pricePayload.recurring = { interval: plan.recurringInterval };
+        }
+
+        const price = await stripe.prices.create(pricePayload);
 
         // Set as default price
         await stripe.products.update(product.id, {
             default_price: price.id
         });
         console.log(`Created price for ${plan.name}: ${price.id}`);
+    } else {
+        // Ensure default price points to the matching price
+        await stripe.products.update(product.id, { default_price: matchingPrice.id });
+        console.log(`Reused existing price for ${plan.name}: ${matchingPrice.id}`);
     }
 }
 

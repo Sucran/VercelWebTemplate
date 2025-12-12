@@ -5,7 +5,15 @@ import Image from 'next/image'
 
 import ProviderSigninBlock from '@/components/ProviderSigninBlock'
 import LoginForm from "@/components/LoginForm"
-export default function Login() {
+
+export default async function Login({
+    searchParams,
+}: {
+    searchParams: Promise<{ error?: string }>
+}) {
+    const params = await searchParams
+    const errorMessage = params?.error ? decodeURIComponent(params.error) : null
+
     return (
         <div className="flex items-center justify-center bg-muted min-h-screen">
             <Card className="w-[350px] mx-auto">
@@ -20,6 +28,11 @@ export default function Login() {
                     <CardDescription>Choose your preferred login method</CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-4">
+                    {errorMessage && (
+                        <div className="p-3 text-sm text-red-500 bg-red-50 border border-red-200 rounded-md">
+                            {errorMessage}
+                        </div>
+                    )}
                     <LoginForm />
                     <div className="relative">
                         <div className="absolute inset-0 flex items-center">

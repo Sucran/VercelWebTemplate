@@ -1,13 +1,22 @@
-import StripePricingTable from "@/components/StripePricingTable";
 import Image from "next/image"
+import { redirect } from "next/navigation"
 import { createClient } from '@/utils/supabase/server'
-import { createStripeCheckoutSession } from "@/utils/stripe/api";
+import { getFilteredStripeProducts } from "@/utils/stripe/api";
+import { SubscribeClient } from "./subscribe-client";
+
 export default async function Subscribe() {
-    const supabase = createClient()
+    const supabase = await createClient()
     const {
         data: { user },
     } = await supabase.auth.getUser()
-    const checkoutSessionSecret = await createStripeCheckoutSession(user!.email!)
+    
+    // Redirect to login if user is not authenticated
+    if (!user?.email) {
+        redirect('/login')
+    }
+    
+    // Get filtered products based on environment
+    const products = await getFilteredStripeProducts()
 
     return (
         <div className="flex flex-col min-h-screen bg-secondary">
@@ -20,7 +29,7 @@ export default async function Subscribe() {
                     <h1 className="font-bold text-xl md:text-3xl lg:text-4xl ">Pricing</h1>
                     <h1 className="pt-4 text-muted-foreground text-sm md:text-md lg:text-lg">Choose the right plan for your team! Cancel anytime!</h1>
                 </div>
-                <StripePricingTable checkoutSessionSecret={checkoutSessionSecret} />
+                <SubscribeClient products={products} userEmail={user.email} />
             </div>
         </div>
     )

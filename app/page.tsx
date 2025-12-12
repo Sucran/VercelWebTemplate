@@ -3,41 +3,13 @@ import Image from "next/image"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"
 import Link from "next/link"
 import { Star, Check, Coins, UserCheck, Database } from "lucide-react"
-import Stripe from 'stripe'
-
-// Types
-interface StripeProduct {
-  id: string;
-  name: string;
-  description: string | null;
-  features: string[];
-  price: Stripe.Price;
-}
+import { FilteredStripeProduct, getFilteredStripeProducts } from '@/utils/stripe/api'
 
 // This makes the page dynamic instead of static
 export const revalidate = 3600 // Revalidate every hour
 
-async function getStripeProducts(): Promise<StripeProduct[]> {
-  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-    apiVersion: '2024-06-20'
-  });
-
-  const products = await stripe.products.list({
-    active: true,
-    expand: ['data.default_price']
-  });
-
-  return products.data.map(product => ({
-    id: product.id,
-    name: product.name,
-    description: product.description,
-    features: product.metadata?.features ? JSON.parse(product.metadata.features) : [],
-    price: product.default_price as Stripe.Price
-  }));
-}
-
 export default async function LandingPage() {
-  const products = await getStripeProducts();
+  const products: FilteredStripeProduct[] = await getFilteredStripeProducts();
 
   return (
     <div className="flex flex-col min-h-[100dvh]">
@@ -57,8 +29,8 @@ export default async function LandingPage() {
             Pricing
           </a>
         </nav>
-        <Button className="mx-2 md:mx-4 lg:mx-6 xl:mx-10" >
-          <Link className="text-sm font-medium hover:underline underline-offset-4" href="/login">
+        <Button className="mx-2 md:mx-4 lg:mx-6 xl:mx-10" asChild>
+          <Link href="/login">
             Get Started
           </Link>
         </Button>
@@ -180,12 +152,11 @@ export default async function LandingPage() {
                     </ul>
                   </CardContent>
                   <CardFooter>
-                    <Link 
-                      className="text-sm font-medium hover:underline underline-offset-4 w-full" 
-                      href={`/signup?plan=${product.id}`}
-                    >
-                      <Button className="w-full">Get Started</Button>
-                    </Link>
+                    <Button className="w-full" asChild>
+                      <Link href={`/signup?plan=${product.id}`}>
+                        Get Started
+                      </Link>
+                    </Button>
                   </CardFooter>
                 </Card>
               ))}
@@ -202,9 +173,9 @@ export default async function LandingPage() {
                 </p>
               </div>
               <div className="w-full max-w-sm space-y-2">
-                <Link className="btn" href="#">
-                  <Button className=" p-7" >Get Started</Button>
-                </Link>
+                <Button className="p-7" asChild>
+                  <Link href="#">Get Started</Link>
+                </Button>
               </div>
             </div>
           </div>

@@ -11,7 +11,7 @@ import { eq } from 'drizzle-orm'
 const PUBLIC_URL = process.env.NEXT_PUBLIC_WEBSITE_URL || "http://localhost:3000"
 
 export async function resetPassword(currentState: { message: string }, formData: FormData) {
-    const supabase = createClient()
+    const supabase = await createClient()
     const passwordData = {
         password: formData.get('password') as string,
         confirm_password: formData.get('confirm_password') as string,
@@ -34,7 +34,7 @@ export async function resetPassword(currentState: { message: string }, formData:
 
 
 export async function forgotPassword(currentState: { message: string }, formData: FormData) {
-    const supabase = createClient()
+    const supabase = await createClient()
     const email = formData.get('email') as string
     const { data, error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${PUBLIC_URL}/forgot-password/reset` })
 
@@ -46,7 +46,7 @@ export async function forgotPassword(currentState: { message: string }, formData
 
 
 export async function signup(currentState: { message: string }, formData: FormData) {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const data = {
         email: formData.get('email') as string,
@@ -107,7 +107,7 @@ export async function signup(currentState: { message: string }, formData: FormDa
 
 
 export async function loginUser(currentState: { message: string }, formData: FormData) {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const data = {
         email: formData.get('email') as string,
@@ -126,14 +126,14 @@ export async function loginUser(currentState: { message: string }, formData: For
 
 
 export async function logout() {
-    const supabase = createClient()
+    const supabase = await createClient()
     const { error } = await supabase.auth.signOut()
     redirect('/login')
 }
 
 
 export async function signInWithGoogle() {
-    const supabase = createClient()
+    const supabase = await createClient()
     const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -141,14 +141,41 @@ export async function signInWithGoogle() {
         },
     })
 
-    if (data.url) {
+    if (error) {
+        console.error('Google OAuth error:', error)
+        // Handle structured error response - Supabase errors can have different formats
+        let errorMessage = 'Google OAuth provider is not enabled. Please enable it in your Supabase dashboard.'
+        
+        if (error.message) {
+            errorMessage = error.message
+        } else if (typeof error === 'object') {
+            // Check for common error properties
+            if ('msg' in error) {
+                errorMessage = String(error.msg)
+            } else if ('error' in error && typeof error.error === 'string') {
+                errorMessage = error.error
+            } else if ('error_description' in error) {
+                errorMessage = String(error.error_description)
+            }
+        } else if (typeof error === 'string') {
+            errorMessage = error
+        }
+        
+        // Redirect to login page with error message
+        redirect(`/login?error=${encodeURIComponent(errorMessage)}`)
+    }
+
+    if (data?.url) {
         redirect(data.url) // use the redirect API for your server framework
     }
+    
+    // If we reach here, something went wrong
+    redirect(`/login?error=${encodeURIComponent('Failed to initiate Google sign in. Please check your Supabase configuration.')}`)
 }
 
 
 export async function signInWithGithub() {
-    const supabase = createClient()
+    const supabase = await createClient()
     const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'github',
         options: {
@@ -156,8 +183,16 @@ export async function signInWithGithub() {
         },
     })
 
-    if (data.url) {
-        redirect(data.url) // use the redirect API for your server framework
+    if (error) {
+        console.error('GitHub OAuth error:', error)
+        // Redirect to login page with error message
+        redirect(`/login?error=${encodeURIComponent(error.message)}`)
     }
 
+    if (data?.url) {
+        redirect(data.url) // use the redirect API for your server framework
+    }
+    
+    // If we reach here, something went wrong
+    redirect(`/login?error=${encodeURIComponent('Failed to initiate GitHub sign in')}`)
 }
