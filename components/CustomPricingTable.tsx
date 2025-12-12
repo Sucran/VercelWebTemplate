@@ -12,11 +12,12 @@ interface CustomPricingTableProps {
 
 export default function CustomPricingTable({ products, onSelectPlan }: CustomPricingTableProps) {
     const formatPrice = (price: FilteredStripeProduct['price']) => {
-        if (!price) return 'Custom';
-        if (price.unit_amount === null) return 'Custom';
+        if (!price) return 'Free';
+        if (price.unit_amount === null || price.unit_amount === undefined) return 'Free';
+        if (price.unit_amount === 0) return 'Free';
         
         const amount = (price.unit_amount / 100).toFixed(2);
-        const interval = price.recurring?.interval || '';
+        const interval = price.recurring?.interval;
         
         if (interval) {
             return `$${amount}/${interval}`;

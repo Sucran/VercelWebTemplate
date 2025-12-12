@@ -129,8 +129,18 @@ export default async function LandingPage() {
           <div className="container px-4 md:px-6">
             <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl text-center mb-4">Pricing Plans</h2>
             <p className="text-muted-foreground text-center mb-8 md:text-xl">Choose the perfect plan for your needs</p>
+            
+            {/* Main plans: Free, Pro, Enterprise */}
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {products.map((product) => (
+              {products
+                .filter((product) => !product.name.toLowerCase().includes('hobby'))
+                .sort((a, b) => {
+                  const order = ['free', 'pro', 'enterprise'];
+                  const aIndex = order.findIndex(name => a.name.toLowerCase().includes(name));
+                  const bIndex = order.findIndex(name => b.name.toLowerCase().includes(name));
+                  return (aIndex === -1 ? 999 : aIndex) - (bIndex === -1 ? 999 : bIndex);
+                })
+                .map((product) => (
                 <Card key={product.id}>
                   <CardHeader>
                     <CardTitle>{product.name}</CardTitle>
@@ -138,9 +148,12 @@ export default async function LandingPage() {
                   </CardHeader>
                   <CardContent>
                     <p className="text-3xl font-bold">
-                      {product.price.unit_amount 
-                        ? `$${(product.price.unit_amount / 100).toFixed(2)}/${product.price.recurring?.interval}`
-                        : 'Custom'}
+                      {product.price.unit_amount === 0 || product.price.unit_amount === null
+                        ? 'Free'
+                        : product.price.recurring?.interval
+                          ? `$${(product.price.unit_amount / 100).toFixed(2)}/${product.price.recurring.interval}`
+                          : `$${(product.price.unit_amount / 100).toFixed(2)}`
+                      }
                     </p>
                     <ul className="mt-4 space-y-2">
                       {product.features?.map((feature, index) => (
@@ -161,6 +174,50 @@ export default async function LandingPage() {
                 </Card>
               ))}
             </div>
+
+            {/* Hobby plan - separate section */}
+            {products.filter((product) => product.name.toLowerCase().includes('hobby')).length > 0 && (
+              <div className="mt-12 text-center">
+                <p className="text-muted-foreground mb-6 md:text-lg">Looking for a one-time purchase? Try our Hobby plan</p>
+                <div className="flex justify-center">
+                  {products
+                    .filter((product) => product.name.toLowerCase().includes('hobby'))
+                    .map((product) => (
+                    <Card key={product.id} className="max-w-md">
+                      <CardHeader>
+                        <CardTitle>{product.name}</CardTitle>
+                        <CardDescription>{product.description}</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-3xl font-bold">
+                          {product.price.unit_amount === 0 || product.price.unit_amount === null
+                            ? 'Free'
+                            : product.price.recurring?.interval
+                              ? `$${(product.price.unit_amount / 100).toFixed(2)}/${product.price.recurring.interval}`
+                              : `$${(product.price.unit_amount / 100).toFixed(2)}`
+                          }
+                        </p>
+                        <ul className="mt-4 space-y-2">
+                          {product.features?.map((feature, index) => (
+                            <li key={index} className="flex items-center">
+                              <Check className="mr-2 h-4 w-4 text-primary" />
+                              {feature}
+                            </li>
+                          ))}
+                        </ul>
+                      </CardContent>
+                      <CardFooter>
+                        <Button className="w-full" asChild>
+                          <Link href={`/signup?plan=${product.id}`}>
+                            Get Started
+                          </Link>
+                        </Button>
+                      </CardFooter>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </section>
         <section className="w-full py-10 md:py-20 lg:py-32 ">
