@@ -141,12 +141,12 @@ export default async function LandingPage() {
                   return (aIndex === -1 ? 999 : aIndex) - (bIndex === -1 ? 999 : bIndex);
                 })
                 .map((product) => (
-                <Card key={product.id}>
+                <Card key={product.id} className="flex flex-col">
                   <CardHeader>
                     <CardTitle>{product.name}</CardTitle>
                     <CardDescription>{product.description}</CardDescription>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="flex-1">
                     <p className="text-3xl font-bold">
                       {product.price.unit_amount === 0 || product.price.unit_amount === null
                         ? 'Free'
@@ -164,7 +164,7 @@ export default async function LandingPage() {
                       ))}
                     </ul>
                   </CardContent>
-                  <CardFooter>
+                  <CardFooter className="mt-auto">
                     <Button className="w-full" asChild>
                       <Link href={`/signup?plan=${product.id}`}>
                         Get Started
@@ -177,8 +177,8 @@ export default async function LandingPage() {
 
             {/* Hobby plan - separate section */}
             {products.filter((product) => product.name.toLowerCase().includes('hobby')).length > 0 && (
-              <div className="mt-12 text-center">
-                <p className="text-muted-foreground mb-6 md:text-lg">Looking for a one-time purchase? Try our Hobby plan</p>
+              <div className="mt-12">
+                <p className="text-muted-foreground text-center mb-6 md:text-lg">Looking for a one-time purchase? Try our Hobby plan</p>
                 <div className="flex justify-center">
                   {products
                     .filter((product) => product.name.toLowerCase().includes('hobby'))
